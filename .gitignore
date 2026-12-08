@@ -1,0 +1,29 @@
+# Simulation and synthesis outputs
+build/
+simv*
+csrc/
+*.daidir/
+*.vdb/
+*.vpd
+*.fsdb
+*.vcd
+*.log
+work/
+alib-*/
+*.ddc
+*.svf
+command.log
+default.svf
+# Licensed libraries and PDK content
+*.db
+*.lib
+*.lef
+*.gds
+*.gds.gz
+# Local files and credentials
+.env
+.env.*
+*.key
+*.pem
+.DS_Store
+Thumbs.db

@@ -1,49 +1,63 @@
 # Memory Built-In Self-Test for a 64x8 SRAM
 
-Private coursework archive for a SystemVerilog memory built-in self-test (MBIST) design from **ECE-GY 6443: VLSI System and Architecture Design, NYU Tandon**.
+<p align="center"><strong>MBIST � SystemVerilog � SRAM � Directed verification � VCS � Design Compiler / SDC</strong></p>
 
-The project combines a behavioral single-port SRAM, a test controller, address/control counter, pattern decoder, comparator, and normal/test-mode multiplexers. It includes directed, self-checking testbenches and inputs for Synopsys Design Compiler synthesis.
+<p align="center"><a href="#project-overview">Overview</a> &nbsp;�&nbsp; <a href="#architecture">Architecture</a> &nbsp;�&nbsp; <a href="#verification">Verification</a> &nbsp;�&nbsp; <a href="#synthesis-flow">Synthesis</a> &nbsp;�&nbsp; <a href="#verification-status">Status</a> &nbsp;�&nbsp; <a href="#author-and-coursework">Author</a></p>
 
-**Status:** saved implementation and testbench artifacts, with historical coursework notes. The imported sources have been inspected but have not been simulated or synthesized as part of this repository import. The integration issues below remain unresolved in this snapshot. This repository does not claim a clean regression or timing closure.
+A SystemVerilog **memory built-in self-test (MBIST)** design for a **64-word x 8-bit single-port SRAM**, with directed, self-checking testbenches and a Design Compiler synthesis setup.
 
-## Coursework and scope
+The design combines memory-test sequencing, expected-data generation, read-data comparison, and normal/test-mode selection. Verification focuses on the control and datapath components that determine which address is accessed, which pattern is written, and when a mismatch is reported.
 
-The assignment has three parts:
+## Project Overview
 
-1. Implement the comparator, counter, decoder, and controller, with a testbench for each.
-2. Integrate the SRAM and multiplexers into a BIST top module, with SRAM, mux, and top-level testbenches.
-3. Synthesize the integrated design using Design Compiler and SDC constraints.
-
-The supplied assignment is preserved in [docs/coursework/MBIST_project.pdf](docs/coursework/MBIST_project.pdf). It labels the course **Spring 2025**; the historical handoff labels it **Spring 2026**. That discrepancy has not been resolved, so no definitive completion semester is asserted here.
-
-This is a coursework implementation of memory self-test control. It is not a commercial MBIST insertion flow, an ATPG flow, a scan-chain implementation, or a documented March C- algorithm.
+| Feature | Implementation |
+| --- | --- |
+| Memory under test | Behavioral 64 x 8-bit single-port SRAM |
+| Test controller | Two-state Moore FSM |
+| Sequence generation | 10-bit counter partitioned into address, read/write phase, and pattern selector |
+| Data backgrounds | `AA`, `55`, `F0`, `0F`, `00`, `FF` |
+| Normal/test selection | Parameterized address and data multiplexers |
+| Read comparison | Combinational equal/greater/less flags |
+| Failure reporting | Clocked, non-sticky mismatch flag gated by test mode, read phase, and `opr` |
+| Verification | Seven directed, self-checking SystemVerilog testbenches |
+| Synthesis | Design Compiler Tcl flow and SDC constraints |
 
 ## Architecture
 
-| Module | Purpose | Saved implementation |
-| --- | --- | --- |
-| `bist` | Integrates the memory-test datapath and control | Defaults to 6 address bits and 8 data bits; internal counter and SRAM remain fixed-size |
-| `controller` | Two-state Moore FSM | Synchronous active-high reset; RESET/TEST states; starts on `start`, exits TEST on `cout` |
-| `counter` | Address, read/write phase, and pattern selection | 10-bit synchronous load/up/down counter with enable and registered carry/borrow indication |
-| `decoder` | Expected memory-test data | Six defined 8-bit patterns selected by three bits |
-| `multiplexer` | Normal/test ownership of address and data | Parameterized 2:1 mux; `NbarT=1` selects BIST inputs |
-| `sram` | Behavioral memory under test | 64 words x 8 bits; writes and address capture on the rising edge when selected |
-| `comparator` | Expected/actual comparison | Combinational unsigned greater/equal/less flags |
+```mermaid
+flowchart TD
+    CTRL["MBIST controller"] --> COUNT["Address and phase counter"]
+    COUNT --> PAT["Pattern generator"]
+    COUNT --> MUX["Address, data and control selection"]
+    PAT --> MUX
+    NORMAL["Normal memory interface"] --> MUX
+    MUX --> MEM["64 x 8 SRAM"]
+    PAT --> CMP["Expected / actual comparator"]
+    MEM --> CMP
+    CMP --> FAIL["Gated failure register"]
+    COUNT -->|"wrap indication"| CTRL
+    CTRL --> MUX
+```
 
-### Counter mapping and test sequence
+### Normal and BIST modes
 
-- `q[5:0]`: addresses 0 through 63.
-- `q[6]`: write/read phase (`0` writes, `1` reads).
-- `q[9:7]`: data-pattern selector.
-- `cout`: terminal wrap indication used by the controller.
+In **normal mode**, external address, input data, chip select, and read/write control drive the memory.
 
-In normal mode, external address, data, chip select, and read/write inputs drive the SRAM. In BIST mode, counter bits select addresses and read/write phases, decoder data supplies the write pattern, and chip select is asserted internally.
+In **BIST mode**, the internal counter selects the address and read/write phase, the pattern generator supplies the expected background, and the memory is selected internally. `dataout` exposes the SRAM read output in both modes.
 
-With an initialized counter, each 128-count region is intended to write a background across all 64 addresses and then read it back. The counter wraps after 1024 increments, but only six of the eight pattern selectors are defined. The saved design therefore needs review of its termination condition and invalid-pattern handling; it must not be described as eight valid pattern passes.
+### Counter partitioning
 
-### Pattern table
+| Counter bits | Meaning |
+| --- | --- |
+| `q[5:0]` | SRAM address, 0 through 63 |
+| `q[6]` | Write phase `0` / read phase `1` |
+| `q[9:7]` | Expected-data pattern selector |
 
-| Selector | Hex | Binary |
+With a known initial counter value, each 128-count region is intended to write a background across 64 addresses and then read it back. The controller uses the counter's registered wrap indication to exit test mode. See [Verification Status](#verification-status) for initialization and termination limitations in the current RTL.
+
+### Test patterns
+
+| Selector | Pattern | Binary value |
 | --- | --- | --- |
 | `000` | `AA` | `10101010` |
 | `001` | `55` | `01010101` |
@@ -51,88 +65,102 @@ With an initialized counter, each 128-count region is intended to write a backgr
 | `011` | `0F` | `00001111` |
 | `100` | `00` | `00000000` |
 | `101` | `FF` | `11111111` |
-| `110`, `111` | unknown | `xxxxxxxx` |
+| `110`, `111` | Undefined | `xxxxxxxx` |
 
-These backgrounds exercise different bit values and arrangements. Their presence alone does not establish stuck-at, transition, coupling, or pattern-sensitive fault coverage. No fault-model coverage percentage is recorded.
+These backgrounds exercise different bit values and spatial arrangements. The repository does not claim measured memory-fault coverage or implementation of a named March algorithm.
 
-### SRAM and failure output semantics
+### SRAM and failure timing
 
-The SRAM writes `ram[ramaddr]` on a selected write edge and captures `ramaddr` into `addr_reg` on selected edges. `ramout` is combinational from `ram[addr_reg]` when `cs && rwbar`; otherwise it is zero. This is a behavioral array, not a transistor-level SRAM macro.
+The SRAM captures the address on selected rising edges and writes on `cs && !rwbar`. During a selected read, its output comes from the registered address; otherwise the output is zero.
 
-The top registers `fail` from `NbarT`, the selected read phase, `~eq`, and `opr`. It clears `fail` on other cycles. Thus the flag is **not sticky**, has no explicit reset branch, and is not a stored summary of all earlier mismatches. The counter, registered SRAM address, and comparator must be aligned at the sampled edge; the saved files do not establish that this alignment is correct at all phase boundaries.
+The top samples the comparison result on the clock edge. `fail` is cleared when its gating condition is false, so it is **a per-cycle indication, not a sticky test summary**. Read-address and comparison alignment must be checked at phase boundaries.
 
-## Verification artifacts
+## Verification
 
-All testbenches are plain SystemVerilog, not UVM. They contain explicit expected-value checks and `@@@PASS`/`@@@FAIL` markers. These strings in the source are testbench logic, not evidence that a run passed.
+The environment uses plain SystemVerilog testbenches with explicit expected-value checks, reusable tasks, and `@@@PASS` / `@@@FAIL` markers.
 
-| Testbench | Checks present in the saved source |
+| Testbench | Checks implemented |
 | --- | --- |
-| `tb_counter` | Load, count up/down, enable hold, load priority, maximum/zero boundaries, repeated overflow and underflow checks |
-| `tb_controller` | Reset, start, completion transition, reset priority, repeated state transitions, complementary outputs |
-| `tb_decoder` | Six valid patterns, invalid-selector checks, expected-table uniqueness, repeated values and transitions |
-| `tb_comparator` | Equal/greater/less cases, boundaries, 0..255 sweep against a fixed value, flag exclusivity |
-| `tb_multiplexer` | Normal/BIST selection at widths 6 and 8, boundary and equal-input cases |
-| `tb_sram` | Readback, overwrite, chip-select gating, write-mode output behavior, multiple addresses and data values |
-| `tb_bist` | Normal-mode accesses, chip-select suppression, attempted BIST completion, monitoring for false failures, `opr=0` suppression, return to normal access |
+| `tb_mbist_counter.sv` | Load, hold, direction, load priority, boundaries, repeated overflow/underflow checks |
+| `tb_mbist_controller.sv` | Reset, start, completion, reset priority, repeated state transitions |
+| `tb_mbist_pattern_generator.sv` | Six defined backgrounds, selector transitions, invalid-selector checks |
+| `tb_mbist_comparator.sv` | Equal/greater/less cases, boundaries, value sweeps, flag exclusivity |
+| `tb_mbist_mux.sv` | Normal/BIST selection at 6-bit and 8-bit widths |
+| `tb_sram_64x8.sv` | Readback, overwrite, chip-select gating, multiple addresses, output behavior |
+| `tb_mbist_top.sv` | Normal accesses, attempted complete BIST runs, fail gating, return to normal operation |
 
-The top-level bench does not inject a memory fault to demonstrate that `fail` detects corruption. It primarily tests normal/fault-free behavior. There are no saved SVA suites, functional coverage databases, code coverage reports, or random-seed regression results for MBIST in this import.
+The detailed [verification notes](docs/verification_notes.md) distinguish checks implemented in source from recorded execution results and identify opportunities to strengthen the checkers.
 
-## Historical evidence and provenance
+### Running a testbench
 
-- The historical [handoff document](docs/provenance/MBIST_Part2_Context.docx) records **24/24 for Part 1** and describes changes made to improve counter overflow/underflow checks and avoid checks beyond the grading contract.
-- That document marks Part 2 in progress and Part 3 not started at the time it was written. Later Part 2 and Part 3 source files exist, but this import contains no final autograder receipt or tool report proving their completion.
-- No new simulation, fault-injection experiment, synthesis run, or autograder submission was performed during import.
-- The project used AI assistance and peer reference material. The handoff explicitly records use of a friend's testbenches. This repository does not assert that every RTL/testbench line was independently hand-written.
-- Classmate-named reference folders were excluded. `archive/part1/V1` through `V4` preserve the user's versioned submission folders; `rtl/` uses the Part 2 integration copy and `tb/` combines Part 1 V4 benches with the Part 2 benches.
-- The original sources are preserved without repair. Comments may contain aspirational descriptions or historical inaccuracies; the implementation and the limitations here take precedence.
-- ChatGPT prepared this README and organized the import after inspecting the saved files. This documentation is distinct from the original coursework artifacts.
+The simulation setup requires a licensed **Synopsys VCS** installation. Run from the repository root; for example:
 
-File sizes and SHA-256 hashes for imported artifacts are recorded in [import_manifest.json](docs/provenance/import_manifest.json).
+```bash
+mkdir -p build && vcs -full64 -sverilog -timescale=1ns/1ps -f sim/mbist_rtl.f tb/tb_mbist_counter.sv -top tb_mbist_counter -o build/simv_counter && ./build/simv_counter
+```
 
-## Synthesis inputs
+For the integrated test, use `tb/tb_mbist_top.sv`, `-top tb_mbist_top`, and a different output executable. The file list contains RTL only, so testbench tops are selected explicitly. Verify timescale compatibility with the installed VCS version and review compile diagnostics. These example commands have not been rerun during repository preparation.
 
-`synth/original_script1.tcl` is the supplied Design Compiler script. It reads the seven RTL files, selects `bist`, reads `constraint.sdc`, links and compiles the design, and requests timing, area, and power reports. It references a university SAED32 LVT library installation, which is **not included**.
+## Synthesis Flow
 
-Two constraint versions are retained:
+[synth/run_mbist_synthesis.tcl](synth/run_mbist_synthesis.tcl) reads the renamed RTL, selects `mbist_top`, applies [synth/mbist_top.sdc](synth/mbist_top.sdc), and requests mapped RTL plus timing, area, and power reports under `build/synth/`.
 
-| File | Clock period | Interpretation |
-| --- | --- | --- |
-| `synth/original_constraint.sdc` | 120.0 ns | Preserved supplied constraint file; differs from the PDF's 6 ns example |
-| `synth/bist_constraint.sdc` | 1.5 ns | Saved Part 3 constraint target, not an achieved timing result |
+The flow requires an authorized **SAED32 LVT library**. Set `SAED32_LIBRARY` to the local `.db` path; no cell library or PDK is distributed here.
 
-The Part 3 file also specifies input delay 0.1, output delay 0.15, load 0.1, max fanout 1, output fanout load 8, clock uncertainty 0.01, and source latency 0.01. Interpret values in the configured tool/library units.
+```bash
+dc_shell -f synth/run_mbist_synthesis.tcl
+```
 
-The original script assumes flat source paths and the name `constraint.sdc`. This repository organizes RTL under `rtl/`; adapt the read paths and explicitly choose the constraint file before running. No generated netlist, `timing.rpt`, `area.rpt`, or `power.rpt` is included, and no timing-closure, area, or power result is claimed.
+| Constraint | Saved value |
+| --- | --- |
+| Clock period | 1.5 ns |
+| Input / output delay | 0.1 / 0.15 |
+| Output load | 0.1 |
+| Input max fanout | 1 |
+| Output fanout load | 8 |
+| Clock uncertainty / source latency | 0.01 / 0.01 |
 
-## Known issues from source inspection
+Values follow the configured tool/library units. **The clock period is a target, not an achieved timing result.** No final mapped netlist or timing/area/power report is included. The Tcl paths were organized for this repository; the adapted flow has not been executed here.
 
-1. **Counter initialization conflict:** the counter only loads inside `if (cen)`. The top connects `cen=NbarT`, while RESET drives `NbarT=0` and `ld=1`. Therefore the reset-state load is blocked, and no direct counter reset initializes `q`. This can prevent a meaningful BIST run. This is a static finding, not a reproduced simulation result.
-2. **Undefined selector phases:** a full 10-bit sweep enters selectors 6 and 7, whose patterns are X. Define an explicit stopping rule or invalid-pattern behavior before claiming a valid complete test.
-3. **Read/compare edge alignment:** inspect the first and last read of each background, since SRAM address capture and failure registration occur on the same rising edge.
-4. **Failure-checking gap:** `tb_bist` does not demonstrate detection of deliberately corrupted memory. Its second completion-monitoring loop also lacks the explicit post-loop timeout failure used for the first run.
-5. **Invalid-decoder test gap:** rejecting the six valid values does not prove the output is all X. The uniqueness loop checks the expected table rather than storing and comparing all observed DUT outputs.
-6. **Tool setup:** explicit timescales appear in some RTL files but not all testbenches/modules. The historical handoff reports VCS compatibility problems; select and document a consistent simulation time setup before rerunning.
-7. **Limited parameterization:** top-level parameters do not make the fixed 64x8 SRAM, counter slices, or 8-bit pattern logic generic.
+## Verification Status
 
-## Reproducing and extending the work
+| Evidence | Status |
+| --- | --- |
+| RTL and seven testbenches | Included |
+| Historical submodule grading | Handoff records 24/24 for Part 1; original grading receipt not included |
+| Integrated simulation result | No final pass log included |
+| Synthesis results | Constraint input included; achieved timing not established |
+| Memory-fault injection / fault coverage | Not demonstrated by the included top-level bench |
+| New regression during repository preparation | Not run |
 
-Use licensed Synopsys VCS for simulation and licensed Design Compiler with the authorized SAED32 libraries for synthesis. Compile each bench with its corresponding DUT; compile the integrated bench with all seven RTL modules. Review the issues above before interpreting a pass marker.
+### Current limitations
 
-Suggested next evidence to capture:
+- **Counter startup:** load is gated by counter enable, but RESET drives `NbarT=0` and `ld=1` while the top connects enable to `NbarT`. The reset-state load is therefore blocked, leaving no explicit counter initialization path in this version.
+- **Pattern termination:** a full counter sweep enters selectors `110` and `111`, whose data is unknown. A valid-pattern stopping rule needs to be defined.
+- **Comparison timing:** first/last read boundaries need cycle-level validation against the SRAM's registered address.
+- **Checker sensitivity:** the integrated bench lacks a deliberately corrupted-memory test proving detection. Some invalid-selector and timeout checks also need strengthening.
+- **Configuration:** only the 64 x 8 datapath is represented; top-level parameters do not make every internal structure generic.
 
-- Exact simulator/tool versions, compile commands, and logs for every bench.
-- Reset-to-start trace proving the counter begins at a known value.
-- Address/pattern/read-phase trace and an explicit valid-pattern completion check.
-- A memory-corruption experiment showing failure detection, plus a fault-free comparison.
-- Defined coverage goals and results, with precise denominators.
-- Synthesis logs, mapped netlist, timing/area/power reports, and the exact SDC used.
+These are source-review findings and verification limits, not newly reproduced simulation failures. The uploaded RTL preserves the saved behavior; repository preparation only standardizes names and packaging.
 
-Do not label any suggested extension as completed until its artifacts are added.
+## Repository Layout
 
-## Related VLSI coursework
+| Directory | Contents |
+| --- | --- |
+| `rtl/` | MBIST top, controller, counter, pattern generator, comparator, mux, SRAM |
+| `tb/` | Seven self-checking module/integration testbenches |
+| `sim/` | RTL compilation file list |
+| `synth/` | Design Compiler flow and SDC constraints |
+| `docs/` | Verification notes and source/naming provenance |
 
-VLSI 1 coursework includes CMOS schematics, 6T SRAM cell retention/read/write simulations, and an 8-bit-to-256-wordline SRAM decoder with sizing, delay, and power analysis. VLSI 2 labs include SystemVerilog combinational/sequential designs, FSMs, synthesis constraints, and inverter characterization. These support digital and memory fundamentals but are separate from this behavioral MBIST implementation. Their full solutions are not duplicated here.
+## Tools and Concepts
 
-## Privacy and course materials
+**SystemVerilog � Synopsys VCS � Synopsys Design Compiler � SDC � SRAM test control � FSMs � expected-data comparison � directed verification � waveform reasoning**
 
-Keep this repository private. Course materials remain attributed to NYU/their original authors. No open-source license is asserted for the assignment, shared reference material, or coursework. PDK files, cell libraries, licensed training/tool packages, credentials, and classmates' reference submissions are excluded. Review instructor permission and ownership before any future public release.
+This project provides exposure to MBIST architecture and verification. Scan insertion, ATPG, JTAG, gate-level simulation, silicon bring-up, and production DFT coverage are outside its documented scope.
+
+## Author and Coursework
+
+**D. Akhash Krishna** - [GitHub](https://github.com/AKHASHHH)
+
+The design originated in **ECE-GY 6443: VLSI System and Architecture Design at NYU Tandon**. Development involved AI assistance and peer reference-testbench study; not every line is claimed as independently hand-written. Shared assignment handouts, peer submission folders, licensed training packages, and proprietary library files are not distributed in this repository. The original materials give inconsistent semester labels, so no completion semester is asserted here.
