@@ -63,7 +63,7 @@ module tb_mbist_comparator;
         check(8'd0,   8'd255, 0, 0, 1, 10);
         check(8'd255, 8'd0,   1, 0, 0, 11);
 
-        // ---- 5. Exhaustive spot check - walk through 0..255 vs fixed ----
+        // ---- 5. Exhaustive spot check — walk through 0..255 vs fixed ----
         for (i = 0; i < 256; i = i + 1) begin
             data_t = i[7:0];
             ramout = 8'd127;

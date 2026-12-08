@@ -1,8 +1,8 @@
 # Memory Built-In Self-Test for a 64x8 SRAM
 
-<p align="center"><strong>MBIST � SystemVerilog � SRAM � Directed verification � VCS � Design Compiler / SDC</strong></p>
+<p align="center"><strong>MBIST · SystemVerilog · SRAM · Directed verification · VCS · Design Compiler / SDC</strong></p>
 
-<p align="center"><a href="#project-overview">Overview</a> &nbsp;�&nbsp; <a href="#architecture">Architecture</a> &nbsp;�&nbsp; <a href="#verification">Verification</a> &nbsp;�&nbsp; <a href="#synthesis-flow">Synthesis</a> &nbsp;�&nbsp; <a href="#verification-status">Status</a> &nbsp;�&nbsp; <a href="#author-and-coursework">Author</a></p>
+<p align="center"><a href="#project-overview">Overview</a> &nbsp;·&nbsp; <a href="#architecture">Architecture</a> &nbsp;·&nbsp; <a href="#verification">Verification</a> &nbsp;·&nbsp; <a href="#synthesis-flow">Synthesis</a> &nbsp;·&nbsp; <a href="#verification-status">Status</a> &nbsp;·&nbsp; <a href="#author-and-coursework">Author</a></p>
 
 A SystemVerilog **memory built-in self-test (MBIST)** design for a **64-word x 8-bit single-port SRAM**, with directed, self-checking testbenches and a Design Compiler synthesis setup.
 
@@ -155,12 +155,12 @@ These are source-review findings and verification limits, not newly reproduced s
 
 ## Tools and Concepts
 
-**SystemVerilog � Synopsys VCS � Synopsys Design Compiler � SDC � SRAM test control � FSMs � expected-data comparison � directed verification � waveform reasoning**
+**SystemVerilog · Synopsys VCS · Synopsys Design Compiler · SDC · SRAM test control · FSMs · expected-data comparison · directed verification · waveform reasoning**
 
 This project provides exposure to MBIST architecture and verification. Scan insertion, ATPG, JTAG, gate-level simulation, silicon bring-up, and production DFT coverage are outside its documented scope.
 
 ## Author and Coursework
 
-**D. Akhash Krishna** - [GitHub](https://github.com/AKHASHHH)
+**D. Akhash Krishna** — [GitHub](https://github.com/AKHASHHH)
 
 The design originated in **ECE-GY 6443: VLSI System and Architecture Design at NYU Tandon**. Development involved AI assistance and peer reference-testbench study; not every line is claimed as independently hand-written. Shared assignment handouts, peer submission folders, licensed training packages, and proprietary library files are not distributed in this repository. The original materials give inconsistent semester labels, so no completion semester is asserted here.

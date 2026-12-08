@@ -105,7 +105,7 @@ module tb_mbist_top;
         address = 6'd0;
         datain  = 8'hFF;
         @(posedge clk); #1;
-        // read back - should still be 0xAB
+        // read back — should still be 0xAB
         normal_read_check(6'd0, 8'hAB, 4);
 
         // ---- 4. BIST mode: start test, let it run to completion ----
@@ -203,7 +203,7 @@ module tb_mbist_top;
             end
         end
 
-        // ---- 8. Normal mode after BIST - verify memory is accessible ----
+        // ---- 8. Normal mode after BIST — verify memory is accessible ----
         // Reset to exit BIST
         @(negedge clk);
         rst = 1;

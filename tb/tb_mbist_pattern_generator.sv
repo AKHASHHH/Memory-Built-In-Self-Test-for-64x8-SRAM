@@ -49,7 +49,7 @@ module tb_mbist_pattern_generator;
 
         // ---- 2. Check invalid selectors (3'b110, 3'b111) produce X ----
         // We check that output is not equal to any valid pattern
-        // (VCS treats 'x' as unknown - we verify it's not a clean known value)
+        // (VCS treats 'x' as unknown — we verify it's not a clean known value)
         for (i = 6; i < 8; i = i + 1) begin
             q = i[2:0];
             #5;
@@ -64,7 +64,7 @@ module tb_mbist_pattern_generator;
             end
         end
 
-        // ---- 3. Uniqueness check - no two valid selectors produce same pattern ----
+        // ---- 3. Uniqueness check — no two valid selectors produce same pattern ----
         for (i = 0; i < 6; i = i + 1) begin
             for (j = i + 1; j < 6; j = j + 1) begin
                 if (expected[i] === expected[j]) begin
@@ -75,7 +75,7 @@ module tb_mbist_pattern_generator;
             end
         end
 
-        // ---- 4. Stability check - apply each input twice, verify same output ----
+        // ---- 4. Stability check — apply each input twice, verify same output ----
         for (i = 0; i < 6; i = i + 1) begin
             q = i[2:0];
             #5;
@@ -93,7 +93,7 @@ module tb_mbist_pattern_generator;
             end
         end
 
-        // ---- 5. Transition check - switch between patterns rapidly ----
+        // ---- 5. Transition check — switch between patterns rapidly ----
         q = 3'b000; #5;
         q = 3'b101; #5;
         if (data_t !== 8'b11111111) begin

@@ -133,17 +133,17 @@ module tb_mbist_counter;
         d_in = 10'd1023;
         check_q(10'd1023, 26);
 
-        // 13. ld priority over u_d=1 - both high, ld must win
+        // 13. ld priority over u_d=1 — both high, ld must win
         @(negedge clk);
         ld = 1; u_d = 1; d_in = 10'd50;
         check_q(10'd50, 27);
 
-        // 14. ld priority over u_d=0 - both high, ld must win
+        // 14. ld priority over u_d=0 — both high, ld must win
         @(negedge clk);
         ld = 1; u_d = 0; d_in = 10'd100;
         check_q(10'd100, 28);
 
-        // 15. cen=0 with ld=1 - should NOT load
+        // 15. cen=0 with ld=1 — should NOT load
         @(negedge clk);
         cen = 0; ld = 1; d_in = 10'd999;
         @(posedge clk); #1;
@@ -153,7 +153,7 @@ module tb_mbist_counter;
             $finish;
         end
 
-        // 16. cen=0 with u_d=1 - should NOT count
+        // 16. cen=0 with u_d=1 — should NOT count
         @(negedge clk);
         ld = 0; u_d = 1;
         @(posedge clk); #1;

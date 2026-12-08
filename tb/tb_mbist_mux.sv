@@ -92,7 +92,7 @@ module tb_mbist_mux;
         check_8(8'hFF, 8'h00, 1'b0, 8'hFF, 7);
         check_8(8'hFF, 8'h00, 1'b1, 8'h00, 8);
 
-        // 7. Toggle NbarT - verify output changes
+        // 7. Toggle NbarT — verify output changes
         check_8(8'h12, 8'h34, 1'b0, 8'h12, 9);
         check_8(8'h12, 8'h34, 1'b1, 8'h34, 10);
 

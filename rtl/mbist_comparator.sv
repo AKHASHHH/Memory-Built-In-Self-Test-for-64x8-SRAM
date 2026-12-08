@@ -14,7 +14,7 @@ module mbist_comparator (
     output logic       lt        // 1 if data_t < ramout
 );
 
-    // Pure combinational - no clock needed
+    // Pure combinational — no clock needed
     always_comb begin
         gt = (data_t > ramout);
         eq = (data_t == ramout);
