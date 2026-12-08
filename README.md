@@ -163,4 +163,4 @@ This project provides exposure to MBIST architecture and verification. Scan inse
 
 **D. Akhash Krishna** — [GitHub](https://github.com/AKHASHHH)
 
-The design originated in **ECE-GY 6443: VLSI System and Architecture Design at NYU Tandon**. Development involved AI assistance and peer reference-testbench study; not every line is claimed as independently hand-written. Shared assignment handouts, peer submission folders, licensed training packages, and proprietary library files are not distributed in this repository. The original materials give inconsistent semester labels, so no completion semester is asserted here.
+The design originated in **ECE-GY 6443: VLSI System and Architecture Design at NYU Tandon**. 
