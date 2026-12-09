@@ -3,8 +3,8 @@
 // Module: mbist_pattern_generator
 // Description: Combinational 3-to-8 pattern mbist_pattern_generator for MBIST
 //              Translates 3-bit selector into predefined 8-bit
-//              test data patterns for stuck-at, pattern
-//              sensitivity and coupling fault detection
+//              test data backgrounds. Fault detection must be measured
+//              for a specified operation sequence and fault model.
 // ============================================================
 
 module mbist_pattern_generator (

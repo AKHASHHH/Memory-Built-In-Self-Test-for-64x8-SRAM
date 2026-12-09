@@ -48,11 +48,7 @@ module tb_sram_64x8;
         rwbar   = 1'b1;
         ramaddr = addr;
         @(posedge clk); #1;
-        // addr_reg is now loaded; ramout should reflect ram[addr_reg]
-        // Need one more cycle for addr_reg to be registered then read
-        // Actually: addr_reg updates on this posedge, ramout is combinational from addr_reg
-        // So we need to wait for the registered addr_reg to take effect
-        #1;
+        // Registered read data is available after this edge.
         if (ramout !== exp_data) begin
             $display("FAIL test %0d: addr=%0d | got ramout=%0h | exp=%0h",
                      test_num, addr, ramout, exp_data);
@@ -101,20 +97,20 @@ module tb_sram_64x8;
         // Now read back with cs=1
         sram_read_check(6'd0, 8'hBB, 7); // should still be 0xBB
 
-        // ---- 8. cs=0, rwbar=1 should output 0 ----
+        // ---- 8. cs=0, rwbar=1 must hold previous read ----
         @(negedge clk);
         cs      = 1'b0;
         rwbar   = 1'b1;
         ramaddr = 6'd0;
         @(posedge clk); #1;
         #1;
-        if (ramout !== 8'b0) begin
-            $display("FAIL test 8: cs=0 rwbar=1 should output 0, got ramout=%0h", ramout);
+        if (ramout !== 8'hBB) begin
+            $display("FAIL test 8: cs=0 rwbar=1 should hold previous read, got ramout=%0h", ramout);
             $display("@@@FAIL");
             $finish;
         end
 
-        // ---- 9. cs=1, rwbar=0 should output 0 (write mode) ----
+        // ---- 9. write must hold previous read data ----
         @(negedge clk);
         cs      = 1'b1;
         rwbar   = 1'b0;
@@ -122,8 +118,8 @@ module tb_sram_64x8;
         ramin   = 8'hDD;
         @(posedge clk); #1;
         #1;
-        if (ramout !== 8'b0) begin
-            $display("FAIL test 9: cs=1 rwbar=0 should output 0, got ramout=%0h", ramout);
+        if (ramout !== 8'hBB) begin
+            $display("FAIL test 9: cs=1 rwbar=0 should hold previous read, got ramout=%0h", ramout);
             $display("@@@FAIL");
             $finish;
         end

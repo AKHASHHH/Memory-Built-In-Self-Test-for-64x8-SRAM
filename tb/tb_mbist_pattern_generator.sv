@@ -48,20 +48,11 @@ module tb_mbist_pattern_generator;
         end
 
         // ---- 2. Check invalid selectors (3'b110, 3'b111) produce X ----
-        // We check that output is not equal to any valid pattern
-        // (VCS treats 'x' as unknown — we verify it's not a clean known value)
+        // Four-state simulator check of the exact invalid-selector contract.
         for (i = 6; i < 8; i = i + 1) begin
             q = i[2:0];
             #5;
-            // Confirm output does not match any of the 6 valid patterns
-            for (j = 0; j < 6; j = j + 1) begin
-                if (data_t === expected[j]) begin
-                    $display("FAIL: invalid q=%03b produced a valid pattern %08b",
-                             q, data_t);
-                    $display("@@@FAIL");
-                    $finish;
-                end
-            end
+            if (data_t !== 8'bxxxxxxxx) $fatal(1,"invalid selector must be all X");
         end
 
         // ---- 3. Uniqueness check — no two valid selectors produce same pattern ----

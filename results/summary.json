@@ -1,0 +1,71 @@
+{
+  "utc_date": "2026-12-09",
+  "tests": {
+    "tb_mbist_counter": "passed",
+    "tb_mbist_controller": "passed",
+    "tb_mbist_pattern_generator": "passed",
+    "tb_mbist_comparator": "passed",
+    "tb_mbist_mux": "passed",
+    "tb_sram_64x8": "passed",
+    "rtl_clean": "passed",
+    "generic_synthesis_and_functional_gls": "passed",
+    "concurrent_sva": {
+      "assertions_enabled": 12,
+      "result": "passed",
+      "scope": "Verilator simulation, not formal proof"
+    }
+  },
+  "fault_campaign": {
+    "six_patterns/stuck_at": {
+      "injected": 1024,
+      "detected": 1024
+    },
+    "six_patterns/transition": {
+      "injected": 1024,
+      "detected": 1024
+    },
+    "six_patterns/address_alias": {
+      "injected": 63,
+      "detected": 0
+    },
+    "march_c_minus/stuck_at": {
+      "injected": 1024,
+      "detected": 1024
+    },
+    "march_c_minus/transition": {
+      "injected": 1024,
+      "detected": 1024
+    },
+    "march_c_minus/address_alias": {
+      "injected": 63,
+      "detected": 63
+    }
+  },
+  "fault_free_runs": 8,
+  "algorithm_checks": {
+    "six_patterns": {
+      "operations": 768,
+      "cycles": 1536,
+      "reads_per_address": 6,
+      "writes_per_address": 6
+    },
+    "march_c_minus": {
+      "operations": 640,
+      "cycles": 1280,
+      "reads_per_address": 5,
+      "writes_per_address": 5
+    }
+  },
+  "checker_mutations": {
+    "skip_address": "detected",
+    "wrong_background": "detected",
+    "missing_detection": "detected",
+    "early_completion": "detected",
+    "lost_sticky_fail": "detected"
+  },
+  "tools": {
+    "iverilog": "Icarus Verilog version 12.0 (stable) ()",
+    "yosys": "Yosys 0.71 (git sha1 b4c586fd3, Release, Clang /workspace/YoWASP/yosys/wasi-sdk-33.0-x86_64-linux/share/cmake/../..//bin/clang++ 22.1.0)",
+    "verilator": " rev vUNKNOWN-built20260516-4e853d8"
+  }
+}

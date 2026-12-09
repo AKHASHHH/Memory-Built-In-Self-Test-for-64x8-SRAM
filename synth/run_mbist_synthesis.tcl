@@ -19,6 +19,7 @@ set_app_var link_library [concat [list "*"] $target_library]
 define_design_lib WORK -path [file join $output_dir work]
 
 set rtl_files [list \
+    [file join $project_dir rtl mbist_engine.sv] \
     [file join $project_dir rtl mbist_comparator.sv] \
     [file join $project_dir rtl mbist_controller.sv] \
     [file join $project_dir rtl mbist_counter.sv] \
@@ -40,3 +41,5 @@ write_sdc [file join $output_dir mbist_top_mapped.sdc]
 redirect -file [file join $output_dir timing.rpt] {report_timing}
 redirect -file [file join $output_dir area.rpt] {report_area}
 redirect -file [file join $output_dir power.rpt] {report_power}
+
+write_sdf [file join $output_dir mbist_top_mapped.sdf]

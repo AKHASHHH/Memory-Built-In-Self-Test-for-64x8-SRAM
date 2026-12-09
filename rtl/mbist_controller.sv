@@ -35,8 +35,8 @@ module mbist_controller (
     // ---- Next state logic ----
     always_comb begin
         case (current_state)
-            RESET_STATE: next_state = start ? TEST_STATE : RESET_STATE;
-            TEST_STATE:  next_state = cout  ? RESET_STATE : TEST_STATE;
+            RESET_STATE: if (start) next_state = TEST_STATE; else next_state = RESET_STATE;
+            TEST_STATE:  if (cout) next_state = RESET_STATE; else next_state = TEST_STATE;
             default:     next_state = RESET_STATE;
         endcase
     end

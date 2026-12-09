@@ -1,31 +1,16 @@
-// ============================================================
-// Module: sram_64x8
-// Description: 64x8-bit single-port synchronous SRAM
-//              Memory under test in the MBIST system
-//              Write on posedge when cs=1, rwbar=0
-//              Read output when cs=1, rwbar=1
-// ============================================================
-
+`timescale 1ns/1ps
+// Behavioral single-port SRAM: edge-triggered write, registered read.
+// Read data holds when deselected or writing. No memory initialization/reset.
+// Without a memory macro, synthesis maps this array into registers and logic.
 module sram_64x8 (
-    input  logic       clk,
-    input  logic       cs,
-    input  logic       rwbar,
-    input  logic [5:0] ramaddr,
-    input  logic [7:0] ramin,
-    output logic [7:0] ramout
+    input wire clk, cs, rwbar,
+    input wire [5:0] ramaddr,
+    input wire [7:0] ramin,
+    output reg [7:0] ramout
 );
-
-    logic [7:0] ram [0:63];
-    logic [5:0] addr_reg;
-
-    always_ff @(posedge clk) begin
-        if (cs) begin
-            if (!rwbar)
-                ram[ramaddr] <= ramin;
-            addr_reg <= ramaddr;
-        end
+    reg [7:0] ram [0:63];
+    always @(posedge clk) if (cs) begin
+        if (!rwbar) ram[ramaddr] <= ramin;
+        else ramout <= ram[ramaddr];
     end
-
-    assign ramout = (cs && rwbar) ? ram[addr_reg] : 8'b0;
-
 endmodule

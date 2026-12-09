@@ -1,0 +1,23 @@
+PASS tb_mbist_counter
+PASS tb_mbist_controller
+PASS tb_mbist_pattern_generator
+PASS tb_mbist_comparator
+PASS tb_mbist_mux
+PASS tb_sram_64x8
+PASS rtl_clean
+PASS fault_campaign
+PASS mutation skip_address detected
+PASS mutation wrong_background detected
+PASS mutation missing_detection detected
+PASS mutation early_completion detected
+PASS mutation lost_sticky_fail detected
+PASS gls
+PASS concurrent SVA
+Recorded results/summary.json and results/fault_results.csv
+ALL REQUESTED CHECKS PASSED
+
+skip_address: FATAL: tb/tb_mbist_top.sv:46: trace mismatch operation=1 got=42aa expected=41aa
+wrong_background: FATAL: tb/tb_mbist_top.sv:46: trace mismatch operation=0 got=4000 expected=40aa
+missing_detection: FATAL: tb/tb_mbist_top.sv:132: detection mismatch alg=1 kind=1 addr=7 bit=2 fail=0 expected=1
+early_completion: FATAL: tb/tb_mbist_top.sv:131: completion/operation count cycles=1152 ops=576
+lost_sticky_fail: FATAL: tb/tb_mbist_top.sv:116: failure status was not sticky

@@ -1,3 +1,4 @@
+rtl/mbist_engine.sv
 rtl/mbist_comparator.sv
 rtl/mbist_controller.sv
 rtl/mbist_counter.sv

@@ -1,166 +1,155 @@
-# Memory Built-In Self-Test for a 64x8 SRAM
+# Memory Built-In Self-Test for a 64×8 SRAM
 
-<p align="center"><strong>MBIST · SystemVerilog · SRAM · Directed verification · VCS · Design Compiler / SDC</strong></p>
+<p align="center"><strong>MBIST · March C− · SystemVerilog · Fault injection · SVA · Functional gate-level simulation</strong></p>
 
-<p align="center"><a href="#project-overview">Overview</a> &nbsp;·&nbsp; <a href="#architecture">Architecture</a> &nbsp;·&nbsp; <a href="#verification">Verification</a> &nbsp;·&nbsp; <a href="#synthesis-flow">Synthesis</a> &nbsp;·&nbsp; <a href="#verification-status">Status</a> &nbsp;·&nbsp; <a href="#author-and-coursework">Author</a></p>
+A synthesizable memory self-test engine with two algorithms, an independently checked SRAM-operation trace, first-failure diagnostics, and reproducible fault-detection experiments.
 
-A SystemVerilog **memory built-in self-test (MBIST)** design for a **64-word x 8-bit single-port SRAM**, with directed, self-checking testbenches and a Design Compiler synthesis setup.
+The project connects RTL design and verification: establish the intended test sequence, check every memory operation, inject modeled memory faults, and rerun functional tests on a synthesized generic netlist.
 
-The design combines memory-test sequencing, expected-data generation, read-data comparison, and normal/test-mode selection. Verification focuses on the control and datapath components that determine which address is accessed, which pattern is written, and when a mismatch is reported.
+## Results
 
-## Project Overview
+The recorded regression contains **4,222 single-fault cases**, eight fault-free controls, reset interruption tests, normal-memory access tests, and five deliberate controller mutations. The complete campaign also runs with **12 concurrent assertions enabled** in Verilator. See [recorded results](results/summary.json) and [per-case data](results/fault_results.csv).
 
-| Feature | Implementation |
-| --- | --- |
-| Memory under test | Behavioral 64 x 8-bit single-port SRAM |
-| Test controller | Two-state Moore FSM |
-| Sequence generation | 10-bit counter partitioned into address, read/write phase, and pattern selector |
-| Data backgrounds | `AA`, `55`, `F0`, `0F`, `00`, `FF` |
-| Normal/test selection | Parameterized address and data multiplexers |
-| Read comparison | Combinational equal/greater/less flags |
-| Failure reporting | Clocked, non-sticky mismatch flag gated by test mode, read phase, and `opr` |
-| Verification | Seven directed, self-checking SystemVerilog testbenches |
-| Synthesis | Design Compiler Tcl flow and SDC constraints |
+| Injected fault model | Six backgrounds | March C− |
+| --- | ---: | ---: |
+| Single-bit stuck-at-0 / stuck-at-1 | 1,024 / 1,024 detected | 1,024 / 1,024 detected |
+| Single-bit blocked 0→1 / 1→0 transition | 1,024 / 1,024 detected | 1,024 / 1,024 detected |
+| One logical address aliases physical address zero | **0 / 63 detected** | **63 / 63 detected** |
+| Fault-free controls | 4 / 4 passed | 4 / 4 passed |
+| Memory operations per complete run | 768 | 640 |
+| Clock cycles from accepted start to completion | 1,536 | 1,280 |
+
+These are detection results for the **specific behavioral fault models and cases in this repository**, not commercial memory-fault coverage or silicon measurements. The six-background algorithm deliberately retains its measured address-alias limitation.
+
+**Additional checks:** six standalone module benches pass; functional GLS passes eight complete clean runs plus control tests; all five controller mutants are detected by the testbench. SVA results are simulation results, not formal proofs. No code-coverage percentage is claimed.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    CTRL["MBIST controller"] --> COUNT["Address and phase counter"]
-    COUNT --> PAT["Pattern generator"]
-    COUNT --> MUX["Address, data and control selection"]
-    PAT --> MUX
-    NORMAL["Normal memory interface"] --> MUX
-    MUX --> MEM["64 x 8 SRAM"]
-    PAT --> CMP["Expected / actual comparator"]
-    MEM --> CMP
-    CMP --> FAIL["Gated failure register"]
-    COUNT -->|"wrap indication"| CTRL
-    CTRL --> MUX
+    HOST["Normal interface / start"] --> TOP["Mode selection"]
+    ENGINE["Test sequencer and read checker"] --> TOP
+    TOP --> SRAM["64×8 synchronous memory"]
+    SRAM --> ENGINE
+    ENGINE --> STATUS["Busy / done / first failure"]
 ```
 
-### Normal and BIST modes
+`mbist_engine.sv` issues one memory operation, then retires it on the following cycle. A read requested at rising edge N updates the SRAM output after that edge; comparison occurs at edge N+1. This explicit two-cycle schedule avoids comparing a new address against stale read data.
 
-In **normal mode**, external address, input data, chip select, and read/write control drive the memory.
+The integrated memory is behavioral RTL. Generic synthesis implements it using registers and logic; **there is no foundry SRAM macro**. `mbist_top` supports the default 64×8 integration only. The engine has separate width parameters, but other configurations are outside this recorded regression.
 
-In **BIST mode**, the internal counter selects the address and read/write phase, the pattern generator supplies the expected background, and the memory is selected internally. `dataout` exposes the SRAM read output in both modes.
+### Algorithms
 
-### Counter partitioning
+**Six backgrounds:** for each of `AA`, `55`, `F0`, `0F`, `00`, `FF`, write all 64 addresses in ascending order, then read and compare all 64 addresses in ascending order. This is 12N operations; no undefined selectors are visited.
 
-| Counter bits | Meaning |
-| --- | --- |
-| `q[5:0]` | SRAM address, 0 through 63 |
-| `q[6]` | Write phase `0` / read phase `1` |
-| `q[9:7]` | Expected-data pattern selector |
+**Word-oriented March C−:**
 
-With a known initial counter value, each 128-count region is intended to write a background across 64 addresses and then read it back. The controller uses the counter's registered wrap indication to exit test mode. See [Verification Status](#verification-status) for initialization and termination limitations in the current RTL.
-
-### Test patterns
-
-| Selector | Pattern | Binary value |
+| Element | Address direction | Operations at each address |
 | --- | --- | --- |
-| `000` | `AA` | `10101010` |
-| `001` | `55` | `01010101` |
-| `010` | `F0` | `11110000` |
-| `011` | `0F` | `00001111` |
-| `100` | `00` | `00000000` |
-| `101` | `FF` | `11111111` |
-| `110`, `111` | Undefined | `xxxxxxxx` |
+| M0 | Ascending | write 00 |
+| M1 | Ascending | read 00, write FF |
+| M2 | Ascending | read FF, write 00 |
+| M3 | Descending | read 00, write FF |
+| M4 | Descending | read FF, write 00 |
+| M5 | Ascending | read 00 |
 
-These backgrounds exercise different bit values and spatial arrangements. The repository does not claim measured memory-fault coverage or implementation of a named March algorithm.
+March C− uses 10N operations. The implementation uses full-word zero/one backgrounds; exhaustive coupling-fault detection, intra-word coupling coverage, retention, read-disturb, and analog/timing memory faults are not claimed.
 
-### SRAM and failure timing
+### Interface contract
 
-The SRAM captures the address on selected rising edges and writes on `cs && !rwbar`. During a selected read, its output comes from the registered address; otherwise the output is zero.
+| Signal | Behavior |
+| --- | --- |
+| `rst` | Synchronous active-high reset; aborts a run and clears status. Does not clear SRAM contents. |
+| `start` | Sampled when idle; clears prior diagnostics and begins a new run. Pulse for one clock. Ignored while busy. |
+| `algorithm_march` | 0 selects six backgrounds; 1 selects March C−. Latched on accepted start. |
+| `busy` | High throughout request/retirement cycles. Normal host requests are ignored during this interval. |
+| `done` | Sticky completion indication until reset or the next accepted start. |
+| `opr` | Enables comparison at each read retirement. Setting it to zero suppresses mismatch reporting, not memory operations. |
+| `fail` | Sticky mismatch indication until reset or the next accepted start. Testing continues after a mismatch. |
+| `fail_addr`, `fail_expected`, `fail_actual` | Capture only the first reported mismatch of the run. |
+| `csin`, `rwbarin`, `address`, `datain` | Normal memory access when idle; `rwbarin=0` writes and `1` reads. Reset suppresses access. |
+| `dataout` | Registered SRAM read data; holds during writes/deselection. Uninitialized until the first valid read. |
 
-The top samples the comparison result on the clock edge. `fail` is cleared when its gating condition is false, so it is **a per-cycle indication, not a sticky test summary**. Read-address and comparison alignment must be checked at phase boundaries.
+BIST is destructive. There is no content save/restore, host handshake, or memory repair. A start held high can begin another run on the next idle edge.
 
 ## Verification
 
-The environment uses plain SystemVerilog testbenches with explicit expected-value checks, reusable tasks, and `@@@PASS` / `@@@FAIL` markers.
+### Independent sequence checking
 
-| Testbench | Checks implemented |
-| --- | --- |
-| `tb_mbist_counter.sv` | Load, hold, direction, load priority, boundaries, repeated overflow/underflow checks |
-| `tb_mbist_controller.sv` | Reset, start, completion, reset priority, repeated state transitions |
-| `tb_mbist_pattern_generator.sv` | Six defined backgrounds, selector transitions, invalid-selector checks |
-| `tb_mbist_comparator.sv` | Equal/greater/less cases, boundaries, value sweeps, flag exclusivity |
-| `tb_mbist_mux.sv` | Normal/BIST selection at 6-bit and 8-bit widths |
-| `tb_sram_64x8.sv` | Readback, overwrite, chip-select gating, multiple addresses, output behavior |
-| `tb_mbist_top.sv` | Normal accesses, attempted complete BIST runs, fail gating, return to normal operation |
+A Python specification generates complete expected bus traces. The SystemVerilog monitor compares the actual SRAM-port address, operation, and data against every trace entry; it does not read the sequencer's state or phase registers. It also checks exact operation counts, completion cycles, reads/writes at **every address**, known read data, and first-failure diagnostic contents.
 
-The detailed [verification notes](docs/verification_notes.md) distinguish checks implemented in source from recorded execution results and identify opportunities to strengthen the checkers.
+For every completed checked run, the counters require six reads and six writes at each address for the background algorithm, or five reads and five writes at each address for March C−. This measures defined operation/address coverage, not universal functional completeness.
 
-### Running a testbench
+Control tests cover reset interruption at 24 deterministic offsets across both algorithms, normal-mode read/write and chip-select gating, host interference during BIST, an ignored start while busy, configuration latching, restart without reset, sticky status, and comparison suppression with a known fault.
 
-The simulation setup requires a licensed **Synopsys VCS** installation. Run from the repository root; for example:
+### Fault campaign
 
-```bash
-mkdir -p build && vcs -full64 -sverilog -timescale=1ns/1ps -f sim/mbist_rtl.f tb/tb_mbist_counter.sv -top tb_mbist_counter -o build/simv_counter && ./build/simv_counter
-```
+`tb/models/sram_64x8_fault.sv` replaces the memory only in simulation. Each run starts from a fresh deterministic memory image and applies one fault:
 
-For the integrated test, use `tb/tb_mbist_top.sv`, `-top tb_mbist_top`, and a different output executable. The file list contains RTL only, so testbench tops are selected explicitly. Verify timescale compatibility with the installed VCS version and review compile diagnostics. These example commands have not been rerun during repository preparation.
+- SA0 and SA1: each of 64 addresses × 8 bits × 2 polarities.
+- Transition faults: each of 64 addresses × 8 bits × 2 blocked directions.
+- Address aliases: each nonzero logical address maps to physical address zero, with both logical addresses sharing that storage.
 
-## Synthesis Flow
+Faults reside in the behavioral storage model, not in a forced `fail` signal. Fault-free controls check for false alarms. Results include expected misses as well as detections.
 
-[synth/run_mbist_synthesis.tcl](synth/run_mbist_synthesis.tcl) reads the renamed RTL, selects `mbist_top`, applies [synth/mbist_top.sdc](synth/mbist_top.sdc), and requests mapped RTL plus timing, area, and power reports under `build/synth/`.
+### Assertions and checker sensitivity
 
-The flow requires an authorized **SAED32 LVT library**. Set `SAED32_LIBRARY` to the local `.db` path; no cell library or PDK is distributed here.
+The 12 concurrent SVA properties check reset, start acceptance, busy/done exclusion, sticky done/fail, stable first-failure diagnostics, request ownership and spacing, request-to-retirement alignment, known status/read data, and mismatch reporting. They execute across the fault campaign in Verilator. Four-state unknown checks run separately in Icarus Verilog.
+
+Five temporary RTL mutants test the checker's sensitivity: skipped address, wrong background, disabled mismatch detection, early completion, and lost sticky failure. All must fail simulation after successful compilation. Mutants are generated under `build/` and are never substituted for the delivered RTL.
+
+## Run locally
+
+Requirements: Python 3, Icarus Verilog (`iverilog`, `vvp`); Yosys for generic synthesis/GLS; Verilator, GNU make, and a C++20 compiler for concurrent SVA.
 
 ```bash
-dc_shell -f synth/run_mbist_synthesis.tcl
+# Module benches, clean integration, one injected fault, five controller mutants
+python3 scripts/run_regression.py
+
+# Full memory-fault campaign
+python3 scripts/run_regression.py --full
+
+# All checks, including generic synthesis/GLS and concurrent assertions
+python3 scripts/run_regression.py --full --gls --sva
+
+# Explicitly refresh committed result files after a complete successful run
+python3 scripts/run_regression.py --full --gls --sva --record
 ```
 
-| Constraint | Saved value |
-| --- | --- |
-| Clock period | 1.5 ns |
-| Input / output delay | 0.1 / 0.15 |
-| Output load | 0.1 |
-| Input max fanout | 1 |
-| Output fanout load | 8 |
-| Clock uncertainty / source latency | 0.01 / 0.01 |
+Override executable paths with `IVERILOG`, `VVP`, `YOSYS`, and `VERILATOR`. `YOSYS=yowasp-yosys` is also supported. Build logs, generic netlist, mutation artifacts, and generated traces remain under ignored `build/`.
 
-Values follow the configured tool/library units. **The clock period is a target, not an achieved timing result.** No final mapped netlist or timing/area/power report is included. The Tcl paths were organized for this repository; the adapted flow has not been executed here.
+The Icarus runner treats nonzero exit status, `FATAL`, `@@@FAIL`, a missing pass marker, and timeouts as failures. The optional Verilator pass enables assertions explicitly with `--assert`.
 
-## Verification Status
+## Synthesis and gate-level simulation
 
-| Evidence | Status |
-| --- | --- |
-| RTL and seven testbenches | Included |
-| Historical submodule grading | Handoff records 24/24 for Part 1; original grading receipt not included |
-| Integrated simulation result | No final pass log included |
-| Synthesis results | Constraint input included; achieved timing not established |
-| Memory-fault injection / fault coverage | Not demonstrated by the included top-level bench |
-| New regression during repository preparation | Not run |
+**Executed for this revision:** Yosys generic synthesis, structural `check -assert`, and zero-delay functional simulation of the resulting netlist using the same testbench's external-interface checks. Hierarchical RTL trace checks are excluded from GLS because synthesis can remove internal signal names. This run establishes selected netlist behaviors; it is not exhaustive equivalence checking.
 
-### Current limitations
+**Licensed flow supplied:** [Design Compiler Tcl](synth/run_mbist_synthesis.tcl) reads the current engine and top, applies [SDC constraints](synth/mbist_top.sdc), and exports a mapped netlist, reports, and SDF. It requires an external authorized SAED32 library:
 
-- **Counter startup:** load is gated by counter enable, but RESET drives `NbarT=0` and `ld=1` while the top connects enable to `NbarT`. The reset-state load is therefore blocked, leaving no explicit counter initialization path in this version.
-- **Pattern termination:** a full counter sweep enters selectors `110` and `111`, whose data is unknown. A valid-pattern stopping rule needs to be defined.
-- **Comparison timing:** first/last read boundaries need cycle-level validation against the SRAM's registered address.
-- **Checker sensitivity:** the integrated bench lacks a deliberately corrupted-memory test proving detection. Some invalid-selector and timeout checks also need strengthening.
-- **Configuration:** only the 64 x 8 datapath is represented; top-level parameters do not make every internal structure generic.
+```bash
+SAED32_LIBRARY=/path/to/authorized/library.db dc_shell -f synth/run_mbist_synthesis.tcl
 
-These are source-review findings and verification limits, not newly reproduced simulation failures. The uploaded RTL preserves the saved behavior; repository preparation only standardizes names and packaging.
+# Functional mapped-netlist simulation; add SDF to request timing annotation
+CELL_MODELS=/path/to/cell_models.v NETLIST=/path/to/mbist_top_mapped.v \
+  SDF=/path/to/mbist_top_mapped.sdf bash scripts/run_vcs_gls.sh
+```
 
-## Repository Layout
+SAED32 synthesis was performed historically, but the 2024 artifacts are unavailable. **The revised RTL has not been rerun through Design Compiler or SDF timing simulation.** The 1.5 ns SDC period is a target, not a measured timing result. Generic synthesis does not establish SAED32 area, power, or timing closure. Libraries are not distributed here.
+
+## Repository layout
 
 | Directory | Contents |
 | --- | --- |
-| `rtl/` | MBIST top, controller, counter, pattern generator, comparator, mux, SRAM |
-| `tb/` | Seven self-checking module/integration testbenches |
+| `rtl/` | Current engine, top, SRAM, and retained standalone course components |
+| `tb/` | Module/integration benches, concurrent assertions, simulation-only faulty SRAM |
+| `scripts/` | Trace generation, regression, fault campaign, mutation checks, licensed GLS entry point |
 | `sim/` | RTL compilation file list |
-| `synth/` | Design Compiler flow and SDC constraints |
-| `docs/` | Verification notes and source/naming provenance |
+| `synth/` | Design Compiler flow and SDC |
+| `results/` | Recorded machine-readable summary and every fault-campaign case |
+| `docs/` | Verification scope, changes, source history, and result interpretation |
 
-## Tools and Concepts
-
-**SystemVerilog · Synopsys VCS · Synopsys Design Compiler · SDC · SRAM test control · FSMs · expected-data comparison · directed verification · waveform reasoning**
-
-This project provides exposure to MBIST architecture and verification. Scan insertion, ATPG, JTAG, gate-level simulation, silicon bring-up, and production DFT coverage are outside its documented scope.
-
-## Author and Coursework
+## Author and coursework
 
 **D. Akhash Krishna** — [GitHub](https://github.com/AKHASHHH)
 
-The design originated in **ECE-GY 6443: VLSI System and Architecture Design at NYU Tandon**. 
+The original design began in ECE-GY 6443: VLSI System and Architecture Design at NYU Tandon. This revision extends it with explicit read retirement, March C−, sticky diagnostics, fault campaigns, assertion checks, and a reproducible generic synthesis/GLS flow.

@@ -91,7 +91,7 @@ module tb_mbist_comparator;
             data_t = i[7:0];
             ramout = 8'd80;
             #5;
-            if ((gt + eq + lt) !== 1) begin
+            if ({gt,eq,lt} !== 3'b100 && {gt,eq,lt} !== 3'b010 && {gt,eq,lt} !== 3'b001) begin
                 $display("FAIL: mutual exclusivity violated at data_t=%0d ramout=80", i);
                 $display("@@@FAIL");
                 $finish;
